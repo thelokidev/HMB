@@ -1,0 +1,116 @@
+#webviews {
+  height: calc(100vh - 40px - var(--control-space-top));
+  position: relative;
+  
+  /* Subtle glassmorphism for content area */
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  background: rgba(255, 255, 255, 0.01);
+  border-radius: 0 0 var(--glass-radius) var(--glass-radius);
+  overflow: hidden;
+}
+
+.dark-mode #webviews {
+  background: rgba(0, 0, 0, 0.01);
+}
+
+.arrow-indicator {
+  width: 120px;
+  height: 120px;
+  border-radius: 60px;
+  position: fixed;
+  top: 50%;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+  
+  /* Futuristic glassmorphism arrows */
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  background: var(--glass-bg-light);
+  border: 2px solid var(--glass-border-light);
+  box-shadow: 
+    var(--glass-shadow),
+    0 0 30px rgba(0, 212, 255, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.dark-mode .arrow-indicator {
+  background: var(--glass-bg-dark);
+  border-color: var(--glass-border-dark);
+  box-shadow: 
+    var(--glass-shadow-dark),
+    0 0 30px rgba(0, 212, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* use a separate class to avoid an issue where the arrow sometimes appears briefly on startup beginning in Chromium 61 */
+.arrow-indicator.animating {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.arrow-indicator.shown {
+  opacity: 0.9;
+  visibility: visible;
+  transform: scale(1.05);
+  box-shadow: 
+    var(--glass-shadow),
+    0 0 40px rgba(0, 212, 255, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.dark-mode .arrow-indicator.shown {
+  box-shadow: 
+    var(--glass-shadow-dark),
+    0 0 40px rgba(0, 212, 255, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+#leftArrowContainer {
+  left: -60px;
+}
+#rightArrowContainer {
+  right: -60px;
+}
+
+.arrow-indicator:hover {
+  transform: scale(1.1);
+  opacity: 1;
+}
+
+#leftArrow, #rightArrow {
+  color: var(--neon-blue);
+  font-size: 36px !important;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+  transition: var(--transition-glass);
+}
+
+.dark-mode #leftArrow,
+.dark-mode #rightArrow {
+  text-shadow: 0 0 15px rgba(0, 212, 255, 0.7);
+}
+
+.arrow-indicator:hover #leftArrow,
+.arrow-indicator:hover #rightArrow {
+  color: #fff;
+  text-shadow: 0 0 20px rgba(0, 212, 255, 0.8);
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+#webview-placeholder {
+  width: 100%;
+  height: 100%;
+  /* the built-in blur() function creates white edges around the image, avoid this by using an SVG filter. Source:
+	https://codepen.io/tigt/post/fixing-the-white-glow-in-the-css-blur-filter#comment-id-6373
+	https://jsbin.com/kupaqa/edit?html,css,output
+	*/
+  filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'%3E%3CfeGaussianBlur stdDeviation='6' /%3E%3CfeComponentTransfer%3E%3CfeFuncA type='discrete' tableValues='1 1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E %3C/svg%3E#a");
+  background: #fff;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}

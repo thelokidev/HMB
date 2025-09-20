@@ -1,0 +1,136 @@
+#overlay {
+  display: none;
+}
+
+/* show the overlay when the searchbar is open or a dialog is visible */
+body.is-edit-mode #overlay,
+body.is-modal-mode #overlay {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+  transition: var(--transition-glass);
+  
+  /* Enhanced glassmorphism backdrop */
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+body.is-edit-mode.is-ntp.ntp-has-background #overlay {
+  opacity: 0.8;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+body.is-modal-mode #overlay {
+  /* In modal mode, the tab bar should be disabled */
+  z-index: 5;
+  pointer-events: all;
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+body.dark-mode #overlay {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.modal {
+  width: 100vw;
+  max-width: 700px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 9;
+  transform: translate(-50%, -50%);
+  padding: 2em 2.5em;
+  border-radius: var(--glass-radius-large);
+  animation: modal-appear 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Enhanced glassmorphism */
+  backdrop-filter: var(--glass-blur-heavy);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  background: var(--glass-bg-light);
+  border: 1px solid var(--glass-border-light);
+  box-shadow: 
+    var(--glass-shadow),
+    0 20px 60px 0 rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+@keyframes modal-appear {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8) rotateX(10deg);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+  50% {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotateX(0deg);
+    backdrop-filter: var(--glass-blur-heavy);
+    -webkit-backdrop-filter: var(--glass-blur-heavy);
+  }
+}
+
+.dark-mode .modal {
+  background: var(--glass-bg-dark);
+  border-color: var(--glass-border-dark);
+  box-shadow: 
+    var(--glass-shadow-dark),
+    0 20px 60px 0 rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.modal-close-button {
+  position: absolute;
+  top: 1em;
+  right: 1em;
+  font-size: 1.5em !important;
+  opacity: 0.8;
+  border-radius: 50%;
+  padding: 0.5em;
+  transition: var(--transition-glass);
+  
+  /* Glassmorphism close button */
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.1);
+}
+
+.modal-close-button:hover {
+  opacity: 1;
+  background: rgba(255, 0, 0, 0.1);
+  border-color: rgba(255, 0, 0, 0.2);
+  transform: scale(1.1);
+  box-shadow: 0 4px 12px 0 rgba(255, 0, 0, 0.2);
+  color: #ff4757;
+}
+
+.dark-mode .modal-close-button {
+  background: rgba(30, 30, 30, 0.2);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark-mode .modal-close-button:hover {
+  background: rgba(255, 0, 0, 0.15);
+  border-color: rgba(255, 0, 0, 0.3);
+  box-shadow: 0 4px 12px 0 rgba(255, 0, 0, 0.3);
+}
+
+.modal-title {
+  font-size: 1.5em;
+  margin-top: 0;
+  margin-bottom: 1em;
+  max-width: 90%;
+}
