@@ -102,6 +102,19 @@ function pagePermissionRequestHandler (webContents, permission, callback, detail
     return
   }
 
+  // The display media handler owns its separate source selection and consent.
+  if (permission === 'display-capture') {
+    callback(isDisplayMediaOrigin(details.requestingUrl))
+    return
+  }
+
+  // Electron 37 reports display capture and legacy desktop capture as media
+  // with no device types. Neither may reuse a microphone or camera grant.
+  if (permission === 'media' && details.mediaTypes?.length === 0) {
+    confirmLegacyDisplayPermission(webContents, details.requestingUrl).then(callback, () => callback(false))
+    return
+  }
+
   let requestOrigin
   try {
     requestOrigin = new URL(details.requestingUrl).hostname
@@ -189,6 +202,10 @@ function pagePermissionCheckHandler (webContents, permission, requestingOrigin, 
 
   if (permission === 'clipboard-sanitized-write') {
     return true
+  }
+
+  if (permission === 'display-capture') {
+    return details.isMainFrame && isDisplayMediaOrigin(requestingOrigin)
   }
 
   let requestHostname

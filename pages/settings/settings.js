@@ -1,4 +1,4 @@
-document.title = l('settingsPreferencesHeading') + ' | Min'
+document.title = l('settingsPreferencesHeading') + ' | HideMyBrowser'
 
 var contentTypeBlockingContainer = document.getElementById('content-type-blocking')
 var banner = document.getElementById('restart-required-banner')
@@ -367,21 +367,6 @@ userAgentInput.addEventListener('input', function (e) {
   showRestartRequiredBanner()
 })
 
-/* update notifications setting */
-
-var updateNotificationsCheckbox = document.getElementById('checkbox-update-notifications')
-
-settings.get('updateNotificationsEnabled', function (value) {
-  if (value === false) {
-    updateNotificationsCheckbox.checked = false
-  } else {
-    updateNotificationsCheckbox.checked = true
-  }
-})
-
-updateNotificationsCheckbox.addEventListener('change', function (e) {
-  settings.set('updateNotificationsEnabled', this.checked)
-})
 
 /* usage statistics setting */
 

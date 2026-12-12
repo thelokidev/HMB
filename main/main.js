@@ -26,7 +26,7 @@ crashReporter.start({
 })
 
 if (process.argv.some(arg => arg === '-v' || arg === '--version')) {
-  console.log('Maara: ' + app.getVersion())
+  console.log('HideMyBrowser: ' + app.getVersion())
   console.log('Chromium: ' + process.versions.chrome)
   process.exit()
 }
@@ -56,9 +56,13 @@ if (process.platform === 'win32') {
   })()
 }
 
-if (isDevelopmentMode) {
-  app.setPath('userData', app.getPath('userData') + '-development')
-}
+const profileSuffix = isDevelopmentMode ? '-development' : ''
+const profilePath = app.getPath('userData') + profileSuffix
+// Reuse the existing profile if this installation predates the rename.
+const legacyProfilePath = path.join(path.dirname(profilePath), 'Maara' + profileSuffix)
+app.setPath('userData', !fs.existsSync(profilePath) && fs.existsSync(legacyProfilePath)
+  ? legacyProfilePath
+  : profilePath)
 
 // workaround for flicker when focusing app (https://github.com/electron/electron/issues/17942)
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows', 'true')
@@ -77,6 +81,23 @@ var mainMenu = null
 var secondaryMenu = null
 var isFocusMode = false
 var appIsReady = false
+let browserIsQuitting = false
+let quitSavePending = false
+app.on('before-quit', function (event) {
+  if (browserIsQuitting) return
+  const win = windows.getCurrent()
+  if (!win) {
+    browserIsQuitting = true
+    return
+  }
+  event.preventDefault()
+  if (quitSavePending) return
+  quitSavePending = true
+  saveBrowserSession(win).finally(() => {
+    browserIsQuitting = true
+    app.quit()
+  })
+})
 
 const isFirstInstance = app.requestSingleInstanceLock()
 
@@ -85,12 +106,26 @@ if (!isFirstInstance) {
   return
 }
 
-var saveWindowBounds = function () {
-  if (windows.getCurrent()) {
-    var bounds = Object.assign(windows.getCurrent().getBounds(), {
-      maximized: windows.getCurrent().isMaximized()
-    })
+var saveWindowBounds = function (win) {
+  const bounds = { ...win.getNormalBounds(), maximized: win.isMaximized() }
+  try {
     fs.writeFileSync(path.join(userDataPath, 'windowBounds.json'), JSON.stringify(bounds))
+  } catch (error) {
+    console.warn('Could not save window bounds:', error.message)
+  }
+}
+
+async function saveBrowserSession (win) {
+  const contents = getWindowWebContents(win)
+  if (contents.isDestroyed()) return
+  let timer
+  try {
+    const save = contents.executeJavaScript('window.saveBrowserSessionForClose?.()')
+    await Promise.race([save, new Promise(resolve => { timer = setTimeout(resolve, 650) })])
+  } catch {
+    // The renderer may have been closed or crashed before it could save.
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -100,24 +135,27 @@ function sendIPCToWindow (window, action, data) {
     return
   }
 
-  if (window && getWindowWebContents(window).isLoadingMainFrame()) {
+  const contents = window && getWindowWebContents(window)
+  if (contents?.isDestroyed()) return
+  if (contents?.isLoadingMainFrame()) {
     // immediately after a did-finish-load event, isLoading can still be true,
     // so wait a bit to confirm that the page is really loading
     setTimeout(function() {
-      if (getWindowWebContents(window).isLoadingMainFrame()) {
-        getWindowWebContents(window).once('did-finish-load', function () {
-          getWindowWebContents(window).send(action, data || {})
+      if (window.isDestroyed() || contents.isDestroyed()) return
+      if (contents.isLoadingMainFrame()) {
+        contents.once('did-finish-load', function () {
+          if (!contents.isDestroyed()) contents.send(action, data ?? {})
         })
       } else {
-         getWindowWebContents(window).send(action, data || {})
+        contents.send(action, data ?? {})
       }
     }, 0)
-  } else if (window) {
-    getWindowWebContents(window).send(action, data || {})
+  } else if (contents) {
+    contents.send(action, data ?? {})
   } else {
     var window = createWindow()
     getWindowWebContents(window).once('did-finish-load', function () {
-      getWindowWebContents(window).send(action, data || {})
+      getWindowWebContents(window).send(action, data ?? {})
     })
   }
 }
@@ -163,12 +201,14 @@ function createWindow (customArgs = {}) {
   } catch (e) {}
 
   if (!bounds) { // there was an error, probably because the file doesn't exist
-    var size = electron.screen.getPrimaryDisplay().workAreaSize
+    const area = electron.screen.getPrimaryDisplay().workArea
+    const width = Math.round(area.width * 0.82)
+    const height = Math.round(area.height * 0.82)
     bounds = {
-      x: 0,
-      y: 0,
-      width: size.width,
-      height: size.height,
+      x: area.x + Math.round((area.width - width) / 2),
+      y: area.y + Math.round((area.height - height) / 2),
+      width,
+      height,
       maximized: true
     }
   }
@@ -201,8 +241,9 @@ function createWindowWithBounds (bounds, customArgs) {
     trafficLightPosition: { x: 12, y: 10 },
     icon: __dirname + '/icons/icon256.png',
     frame: settings.get('useSeparateTitlebar'),
+    roundedCorners: true,
     alwaysOnTop: settings.get('windowAlwaysOnTop'),
-    backgroundColor: '#fff', // the value of this is ignored, but setting it seems to work around https://github.com/electron/electron/issues/10559
+    backgroundColor: '#101113',
   })
 
   // windows and linux always use a menu button in the upper-left corner instead
@@ -252,19 +293,28 @@ function createWindowWithBounds (bounds, customArgs) {
   newWin.on('resize', function () {
     // The result of getContentBounds doesn't update until the next tick
     setTimeout(function () {
+      if (newWin.isDestroyed() || mainView.webContents.isDestroyed()) return
       const winBounds = newWin.getContentBounds()
       mainView.setBounds({x: 0, y: 0, width: winBounds.width, height: winBounds.height})
     }, 0)
   })
 
-  newWin.on('close', function () {
-    // save the window size for the next launch of the app
-    saveWindowBounds()
-    
-    // cleanup privacy mode if enabled
-    if (typeof privacyMode !== 'undefined' && privacyMode.cleanup) {
-      privacyMode.cleanup()
+  let closeAuthorized = false
+  let closePending = false
+  newWin.on('close', function (event) {
+    if (!browserIsQuitting && !closeAuthorized && windows.getCurrent() === newWin && !mainView.webContents.isDestroyed()) {
+      event.preventDefault()
+      if (closePending) return
+      closePending = true
+      // BaseWindow does not run the chrome renderer's unload handler on its own.
+      saveBrowserSession(newWin).finally(() => {
+        closeAuthorized = true
+        if (!newWin.isDestroyed()) newWin.close()
+      })
+      return
     }
+    // save the window size for the next launch of the app
+    saveWindowBounds(newWin)
   })
 
   newWin.on('focus', function () {
@@ -351,11 +401,6 @@ function createWindowWithBounds (bounds, customArgs) {
   newWin.setTouchBar(buildTouchBar())
 
   windows.addWindow(newWin)
-
-  // Initialize privacy mode for this window
-  if (typeof privacyMode !== 'undefined' && privacyMode.init) {
-    privacyMode.init(newWin)
-  }
 
   return newWin
 }
@@ -480,15 +525,19 @@ ipc.on('tab-state-change', function(e, events) {
   })
 })
 
-ipc.on('request-tab-state', function(e) {
+ipc.handle('request-tab-state', async function (e) {
+  if (!windows.windowFromContents(e.sender)) return null
   const otherWindow = windows.getAll().find(w => getWindowWebContents(w).id !== e.sender.id)
-  if (!otherWindow) {
-    throw new Error('secondary window doesn\'t exist as source for tab state')
+  if (!otherWindow) return null
+  let timer
+  try {
+    const state = getWindowWebContents(otherWindow).executeJavaScript('window.browserSessionReady ? window.tasks.getCopyableState() : null')
+    return await Promise.race([state, new Promise(resolve => { timer = setTimeout(() => resolve(null), 650) })])
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
   }
-  ipc.once('return-tab-state', function(e2, data) {
-    e.returnValue = data
-  })
-  getWindowWebContents(otherWindow).send('read-tab-state')
 })
 
 /* places service */

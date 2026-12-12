@@ -28,7 +28,7 @@ const defaultKeybindings = {
         return
       }
 
-      browserUI.addTab()
+      browserUI.addTab(undefined, { enterEditMode: false, focusNewTabSearch: true })
     })
 
     keybindings.defineShortcut('addPrivateTab', function () {

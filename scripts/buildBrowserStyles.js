@@ -21,6 +21,7 @@ const modules = [
   'css/passwordManager.css',
   'css/passwordCapture.css',
   'css/passwordViewer.css',
+  'css/browserAppearance.css',
   'node_modules/dragula/dist/dragula.min.css'
 ]
 

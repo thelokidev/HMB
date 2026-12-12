@@ -9,6 +9,21 @@ body {
   display: none;
 }
 
+#window-drag-grip {
+  flex: 1 1 18px;
+  min-width: 12px;
+  align-self: stretch;
+  touch-action: none;
+}
+
+body:not(.maximized):not(.fullscreen):not(.separate-titlebar) #window-drag-grip {
+  -webkit-app-region: drag;
+}
+
+body:is(.maximized, .fullscreen) #window-drag-grip {
+  cursor: grab;
+}
+
 body.windows:not(.maximized):not(.fullscreen):not(.separate-titlebar),
 body.linux:not(.maximized):not(.fullscreen):not(.separate-titlebar) {
   --control-space-top: 12px;

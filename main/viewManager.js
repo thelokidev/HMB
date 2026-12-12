@@ -30,9 +30,7 @@ function getDefaultViewWebPreferences () {
 }
 
 function createView (existingViewId, id, webPreferences, boundsString, events) {
-  if (viewStateMap[id]) {
-    console.warn("Creating duplicate view")
-  }
+  if (viewMap[id]) return viewMap[id]
 
   const viewPrefs = Object.assign({}, getDefaultViewWebPreferences(), webPreferences)
 
@@ -57,7 +55,7 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
     view.webContents.on(event, function (e) {
       var args = Array.prototype.slice.call(arguments).slice(1)
 
-      const eventTarget = getWindowFromViewContents(view) || windows.getCurrent()
+      const eventTarget = getViewEventWindow(id)
 
       if (!eventTarget) {
         //this can happen during shutdown - windows can be destroyed before the corresponding views, and the view can emit an event during that time
@@ -92,7 +90,8 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
       (https://github.com/minbrowser/min/issues/1835)
     */
     if (!details.features) {
-      const eventTarget = getWindowFromViewContents(view) || windows.getCurrent()
+      const eventTarget = getViewEventWindow(id)
+      if (!eventTarget) return { action: 'deny' }
 
       getWindowWebContents(eventTarget).send('view-event', {
         tabId: id,
@@ -108,11 +107,14 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
       action: 'allow',
       createWindow: function (options) {
         const view = new WebContentsView({ webPreferences: getDefaultViewWebPreferences(), webContents: options.webContents })
+        const eventTarget = getViewEventWindow(id)
+        if (!eventTarget) {
+          setImmediate(() => { if (!view.webContents.isDestroyed()) view.webContents.close() })
+          return view.webContents
+        }
 
         var popupId = Math.random().toString()
         temporaryPopupViews[popupId] = view
-
-        const eventTarget = getWindowFromViewContents(view) || windows.getCurrent()
 
         getWindowWebContents(eventTarget).send('view-event', {
           tabId: id,
@@ -135,7 +137,7 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
       return
     }
 
-    const eventTarget = getWindowFromViewContents(view) || windows.getCurrent()
+    const eventTarget = getViewEventWindow(id)
 
     if (!eventTarget) {
       //this can happen during shutdown - windows can be destroyed before the corresponding views, and the view can emit an event during that time
@@ -219,11 +221,13 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
       const shouldHaveJS = (!(settings.get('filtering')?.contentTypes?.includes('script'))) || event.url.startsWith('min://')
       if (hasJS !== shouldHaveJS) {
         setTimeout(function () {
+          if (getView(id) !== view || view.webContents.isDestroyed()) return
           view.webContents.stop()
-          const currentWindow = getWindowFromViewContents(view)
+          const currentWindow = getWindowFromViewContents(view.webContents)
+          const lastWindow = getViewEventWindow(id)
           destroyView(id)
-          const newView = createView(existingViewId, id, Object.assign({}, webPreferences, { javascript: shouldHaveJS }), boundsString, events)
-          loadURLInView(id, event.url, currentWindow)
+          createView(null, id, Object.assign({}, webPreferences, { javascript: shouldHaveJS }), boundsString, events)
+          loadURLInView(id, event.url, lastWindow)
 
           if (currentWindow) {
             setView(id, getWindowWebContents(currentWindow))
@@ -234,9 +238,8 @@ function createView (existingViewId, id, webPreferences, boundsString, events) {
     }
   })
 
-  view.setBounds(JSON.parse(boundsString))
-
   viewMap[id] = view
+  setBounds(id, JSON.parse(boundsString))
 
   return view
 }
@@ -265,11 +268,18 @@ function destroyAllViews () {
 }
 
 function setView (id, senderContents) {
-  const win = windows.windowFromContents(senderContents).win
+  const win = windows.windowFromContents(senderContents)?.win
+  if (!win || !viewMap[id]) return
+  const previousWindow = getWindowFromViewContents(viewMap[id].webContents)
+  if (previousWindow && previousWindow !== win) {
+    previousWindow.contentView.removeChildView(viewMap[id])
+    windows.getState(previousWindow).selectedView = null
+  }
+  viewStateMap[id].lastWindow = win
 
   // changing views can cause flickering, so we only want to call it if the view is actually changing
   // see https://github.com/minbrowser/min/issues/1966
-  if (windows.getState(win).selectedView !== viewMap[id]) {
+  if (windows.getState(win).selectedView !== id) {
     //remove all prior views
     win.getContentView().children.slice(1).forEach(child => win.getContentView().removeChildView(child))
     if (viewStateMap[id].loadedInitialURL) {
@@ -284,6 +294,7 @@ function setView (id, senderContents) {
 function setBounds (id, bounds) {
   if (viewMap[id]) {
     viewMap[id].setBounds(bounds)
+    viewMap[id].setBorderRadius(bounds.x > 0 ? 14 : 0)
   }
 }
 
@@ -293,14 +304,17 @@ function focusView (id) {
   if (viewMap[id] && (viewMap[id].webContents.getURL() !== '' || viewMap[id].webContents.isLoading())) {
     viewMap[id].webContents.focus()
     return true
-  } else if (getWindowFromViewContents(viewMap[id])) {
-    getWindowWebContents(getWindowFromViewContents(viewMap[id])).focus()
+  }
+  const owner = getWindowFromViewContents(viewMap[id]?.webContents)
+  if (owner) {
+    getWindowWebContents(owner).focus()
     return true
   }
 }
 
 function hideCurrentView (senderContents) {
-  const win = windows.windowFromContents(senderContents).win
+  const win = windows.windowFromContents(senderContents)?.win
+  if (!win) return
   const currentId = windows.getState(win).selectedView
   if (currentId) {
     win.getContentView().removeChildView(viewMap[currentId])
@@ -324,8 +338,14 @@ function getTabIDFromWebContents (contents) {
 }
 
 function getWindowFromViewContents (webContents) {
-  const viewId = Object.keys(viewMap).find(id => viewMap[id].webContents === webContents)
-  return windows.getAll().find(win => windows.getState(win).selectedView === viewId)
+  const viewId = getTabIDFromWebContents(webContents)
+  if (viewId) return windows.getAll().find(win => windows.getState(win).selectedView === viewId)
+}
+
+function getViewEventWindow (id) {
+  const lastWindow = viewStateMap[id]?.lastWindow
+  return getWindowFromViewContents(viewMap[id]?.webContents) ||
+    (windows.getAll().includes(lastWindow) ? lastWindow : windows.getCurrent())
 }
 
 ipc.on('createView', function (e, args) {
@@ -343,7 +363,7 @@ ipc.on('destroyAllViews', function () {
 ipc.on('setView', function (e, args) {
   setView(args.id, e.sender)
   setBounds(args.id, args.bounds)
-  if (args.focus && BrowserWindow.fromWebContents(e.sender) && BrowserWindow.fromWebContents(e.sender).isFocused()) {
+  if (args.focus && windows.windowFromContents(e.sender)?.win.isFocused()) {
     const couldFocus = focusView(args.id)
     if (!couldFocus) {
       e.sender.focus()
@@ -364,18 +384,21 @@ ipc.on('hideCurrentView', function (e) {
 })
 
 function loadURLInView (id, url, win) {
+  const view = viewMap[id]
+  if (!view) return
+  if (win) viewStateMap[id].lastWindow = win
   // wait until the first URL is loaded to set the background color so that new tabs can use a custom background
   if (!viewStateMap[id].loadedInitialURL) {
     // Give the site a chance to display something before setting the background, in case it has its own dark theme
-    viewMap[id].webContents.once('dom-ready', function() {
-      viewMap[id].setBackgroundColor('#fff')
+    view.webContents.once('dom-ready', function () {
+      if (viewMap[id] === view) view.setBackgroundColor('#fff')
     })
     // If the view has no URL, it won't be attached yet
     if (win && id === windows.getState(win).selectedView) {
       win.getContentView().addChildView(viewMap[id])
     }
   }
-  viewMap[id].webContents.loadURL(url)
+  view.webContents.loadURL(url).catch(() => {})
   viewStateMap[id].loadedInitialURL = true
 }
 
@@ -450,8 +473,8 @@ ipc.on('getCapture', function (e, data) {
       return
     }
     img = img.resize({ width: data.width, height: data.height })
-    e.sender.send('captureData', { id: data.id, url: img.toDataURL() })
-  })
+    if (!e.sender.isDestroyed()) e.sender.send('captureData', { id: data.id, url: img.toDataURL() })
+  }).catch(() => {})
 })
 
 ipc.on('saveViewCapture', function (e, data) {

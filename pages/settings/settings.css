@@ -187,3 +187,23 @@ html {
   vertical-align: middle;
   margin-bottom: 0.2em;
 }
+
+.settings-container {
+  max-width: 820px;
+}
+.blue-gradient-background {
+  background: linear-gradient(112deg, #1b1e38, #323b73);
+}
+.settings-container select,
+.settings-container input[type="text"],
+.settings-container input[type="number"] {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #879aff70;
+  border-radius: 7px;
+  padding: .35em .55em;
+}
+.settings-container input[type="checkbox"] {
+  accent-color: #7485ea;
+}

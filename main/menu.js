@@ -288,26 +288,11 @@ function buildAppMenu (options = {}) {
           }
         },
         {
-          label: '🔒 Privacy Mode',
-          accelerator: 'CmdOrCtrl+Shift+\\',
-          type: 'checkbox',
-          checked: false,
-          click: function (item, window) {
-            if (typeof privacyMode !== 'undefined' && privacyMode.togglePrivacyMode) {
-              const isEnabled = privacyMode.togglePrivacyMode()
-              item.checked = isEnabled
-              console.log(`Privacy mode ${isEnabled ? 'enabled' : 'disabled'}`)
-            }
-          }
-        },
-        {
-          label: '🫥 Hide Browser',
+          label: 'Toggle Screen Share Privacy',
           accelerator: 'CmdOrCtrl+Shift+H',
-          click: function (item, window) {
-            if (typeof privacyMode !== 'undefined' && privacyMode.toggleBrowserVisibility) {
-              const isHidden = privacyMode.toggleBrowserVisibility()
-              console.log(`Browser ${isHidden ? 'hidden' : 'shown'}`)
-            }
+          enabled: process.platform === 'win32' || process.platform === 'darwin',
+          click: function () {
+            privacyMode.toggle(windows.getCurrent())
           }
         },
         {
@@ -315,7 +300,10 @@ function buildAppMenu (options = {}) {
           accelerator: (function () {
             if (process.platform == 'darwin') { return 'Ctrl+Command+F' } else { return 'F11' }
           })(),
-          role: 'togglefullscreen'
+          click: function () {
+            const win = windows.getCurrent()
+            if (win) win.setFullScreen(!win.isFullScreen())
+          }
         }
       ]
     },
@@ -349,9 +337,8 @@ function buildAppMenu (options = {}) {
               label: l('appMenuReloadBrowser'),
               accelerator: (isDevelopmentMode ? 'alt+CmdOrCtrl+R' : undefined),
               click: function (item, focusedWindow) {
-                destroyAllViews()
-                windows.getAll().forEach(win => win.close())
-                createWindow()
+                app.relaunch()
+                app.quit()
               }
             },
             {
@@ -453,7 +440,7 @@ function buildAppMenu (options = {}) {
           label: l('appMenuAbout').replace('%n', app.name),
           click: function (item, window) {
             var info = [
-              'Min v' + app.getVersion(),
+              'HideMyBrowser v' + app.getVersion(),
               'Chromium v' + process.versions.chrome
             ]
             electron.dialog.showMessageBox({

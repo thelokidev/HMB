@@ -7,6 +7,48 @@ function initialize () {
 
   var windowIsMaximized = false
   var windowIsFullscreen = false
+  const grip = document.getElementById('window-drag-grip')
+  let pointer = null
+  let moveFrame = null
+  let suppressDoubleClick = false
+
+  grip.addEventListener('pointerdown', function (event) {
+    if (event.button !== 0 || (!windowIsMaximized && !windowIsFullscreen)) return
+    suppressDoubleClick = false
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, started: false }
+    grip.setPointerCapture(event.pointerId)
+  })
+
+  grip.addEventListener('pointermove', function (event) {
+    if (!pointer || pointer.id !== event.pointerId) return
+    if (!pointer.started) {
+      if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 5) return
+      pointer.started = true
+      suppressDoubleClick = true
+      ipc.invoke('begin-window-drag', { x: pointer.x, y: pointer.y }).catch(error => console.warn(error.message))
+    }
+    if (moveFrame === null) {
+      moveFrame = requestAnimationFrame(function () {
+        moveFrame = null
+        if (pointer?.started) ipc.send('move-window-drag')
+      })
+    }
+  })
+
+  function endDrag (event) {
+    if (!pointer || pointer.id !== event.pointerId) return
+    if (pointer.started) ipc.send('end-window-drag')
+    pointer = null
+  }
+  grip.addEventListener('pointerup', endDrag)
+  grip.addEventListener('pointercancel', endDrag)
+  grip.addEventListener('lostpointercapture', endDrag)
+  grip.addEventListener('dblclick', function () {
+    if (suppressDoubleClick) return
+    if (windowIsFullscreen) ipc.invoke('setFullScreen', false)
+    else if (windowIsMaximized) ipc.invoke('unmaximize')
+    else ipc.invoke('maximize')
+  })
 
   var captionMinimize =
   document.querySelector('.windows-caption-buttons .caption-minimise, body.linux .titlebar-linux .caption-minimise')

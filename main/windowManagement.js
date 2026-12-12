@@ -3,40 +3,49 @@ const windows = {
   hasEverCreatedWindow: false,
   nextId: 1,
   windowFromContents: function (webContents) {
-    return windows.openWindows.find(w => getWindowWebContents(w.win).id === webContents.id)
+    return windows.openWindows.find(w => !w.closed && w.contents === webContents)
   },
   addWindow: function (window) {
     windows.hasEverCreatedWindow = true
 
-    windows.openWindows.push({
+    const record = {
       id: windows.nextId.toString(),
       win: window,
-      state: {}
-    })
+      contents: getWindowWebContents(window),
+      state: { lastFocused: Date.now() }
+    }
+    windows.openWindows.push(record)
 
     window.on('focus', function () {
-      windows.getState(window).lastFocused = Date.now()
+      record.state.lastFocused = Date.now()
     })
 
-    window.on('close', function() {
+    window.on('close', function (event) {
+      if (event.defaultPrevented) return
       // detach WebContentsViews to ensure they aren't destroyed when the window is closed
       window.getContentView().children.slice(1).forEach(child => window.getContentView().removeChildView(child))
-      windows.openWindows.find(w => w.win === window).closed = true
+      record.closed = true
     })
 
-    window.on('closed', function() {
+    window.on('closed', function () {
       windows.removeWindow(window)
+      if (!record.contents.isDestroyed()) record.contents.close()
+      for (const remainingWindow of windows.getAll()) {
+        sendIPCToWindow(remainingWindow, 'tab-state-window-closed', record.id)
+      }
 
       // Quit on last window closed (ignoring secondary and hidden windows)
-      if (windows.openWindows.length === 0 && process.platform !== 'darwin') {
+      if (windows.openWindows.length === 0 && process.platform !== 'darwin' && !browserIsQuitting) {
         app.quit()
       }
     })
-  
+
     windows.nextId++
   },
   removeWindow: function (window) {
-    windows.openWindows.splice(windows.openWindows.findIndex(w => w.win === window), 1)
+    const index = windows.openWindows.findIndex(w => w.win === window)
+    if (index === -1) return
+    windows.openWindows.splice(index, 1)
 
     //unload WebContentsViews when all windows are closed
     if (windows.openWindows.length === 0) {

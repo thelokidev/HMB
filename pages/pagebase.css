@@ -76,3 +76,17 @@ a {
   color: royalblue;
   text-decoration: none;
 }
+
+/* Shared typography and controls for browser-owned pages. */
+body, html {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background-color: #f3f4fa;
+  color: #222536;
+}
+body.dark-mode {
+  background-color: #13141e;
+  color: #f0f0fa;
+}
+h1, h2 { font-family: inherit; }
+button { border-radius: 8px; }
+body :focus-visible { outline: 2px solid #879aff; outline-offset: 2px; }

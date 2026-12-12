@@ -4,28 +4,13 @@
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content="script-src 'self'" />
 
-    <title>Maara</title>
+    <title>HideMyBrowser</title>
 
     <link rel="stylesheet" href="dist/bundle.css" />
     <link rel="stylesheet" href="ext/icons/iconfont.css" />
   </head>
 
   <body>
-    <!-- Futuristic background elements -->
-    <div class="glass-orb orb-1"></div>
-    <div class="glass-orb orb-2"></div>
-    <div class="particle-system">
-      <div class="particle" style="left: 10%; animation-delay: 0s;"></div>
-      <div class="particle" style="left: 20%; animation-delay: 2s;"></div>
-      <div class="particle" style="left: 30%; animation-delay: 4s;"></div>
-      <div class="particle" style="left: 40%; animation-delay: 6s;"></div>
-      <div class="particle" style="left: 50%; animation-delay: 8s;"></div>
-      <div class="particle" style="left: 60%; animation-delay: 10s;"></div>
-      <div class="particle" style="left: 70%; animation-delay: 12s;"></div>
-      <div class="particle" style="left: 80%; animation-delay: 14s;"></div>
-      <div class="particle" style="left: 90%; animation-delay: 16s;"></div>
-    </div>
-    
     <div class="window-drag-area"></div>
 
     <div class="windows-caption-buttons">
@@ -135,6 +120,7 @@
         data-label="openMenu"
         tabindex="-1"
       ></button>
+      <img class="toolbar-brand" src="icons/icon256.png" alt="HideMyBrowser" />
       <div id="toolbar-navigation-buttons" hidden>
           <button
           id="back-button"
@@ -162,8 +148,16 @@
           data-label="newTabAction"
           tabindex="-1"
         ></button>
+        <button id="capture-privacy-button" type="button" aria-label="Screen share privacy" aria-pressed="false" disabled>
+          <i class="i carbon:view" aria-hidden="true"></i>
+          <span>Checking</span>
+        </button>
+        <button id="stop-display-sharing" type="button" hidden>Stop sharing</button>
       </div>
+      <div id="window-drag-grip" title="Drag to move window. Double-click to maximize or restore."></div>
     </div>
+
+    <div id="capture-privacy-message" role="status" hidden></div>
 
     <button
       id="switch-task-button"
@@ -216,10 +210,37 @@
       </div>
       <img id="webview-placeholder" hidden aria-hidden="true" />
       <div id="ntp-content">
-          <img id="ntp-background" hidden>
+          <img id="ntp-background" alt="" hidden>
+          <div class="ntp-home">
+            <h1>HideMyBrowser</h1>
+            <form id="ntp-search" role="search">
+              <i class="i carbon:search" aria-hidden="true"></i>
+              <input id="ntp-search-input" aria-label="Search or enter an address" placeholder="Search or enter an address" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+              <kbd aria-hidden="true"></kbd>
+            </form>
+            <div class="ntp-shortcuts" role="group" aria-label="New Tab shortcuts">
+              <button id="ntp-bookmarks" type="button">
+                <i class="i carbon:bookmark" aria-hidden="true"></i><span>Bookmarks</span>
+              </button>
+              <button id="ntp-history" type="button">
+                <i class="i carbon:time" aria-hidden="true"></i><span>History</span>
+              </button>
+              <button id="ntp-open-notes" type="button" aria-controls="ntp-notes">
+                <i class="i carbon:document" aria-hidden="true"></i><span>Notes</span>
+              </button>
+            </div>
+          </div>
+          <section id="ntp-notes" hidden>
+            <header>
+              <label for="ntp-notes-text">Notes</label>
+              <button id="ntp-close-notes" type="button" aria-label="Close notes"><i class="i carbon:close" aria-hidden="true"></i></button>
+            </header>
+            <textarea id="ntp-notes-text" placeholder="Write a note…" spellcheck="false"></textarea>
+            <p id="ntp-notes-status" role="status"></p>
+          </section>
           <div id="ntp-background-controls">
-            <button id="ntp-image-remove"><i class="i carbon:trash-can"></i></button>
-            <button id="ntp-image-picker"><i class="i carbon:camera"></i></button>
+            <button id="ntp-image-remove" title="Remove wallpaper" aria-label="Remove wallpaper"><i class="i carbon:trash-can"></i></button>
+            <button id="ntp-image-picker" title="Change wallpaper" aria-label="Change wallpaper"><i class="i carbon:camera"></i></button>
           </div>
       </div>
     </div>

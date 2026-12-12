@@ -3,108 +3,108 @@ var regedit = require('regedit')
 var installPath = process.execPath
 
 var keysToCreate = [
-  'HKCU\\Software\\Classes\\Maara',
-  'HKCU\\Software\\Classes\\Maara\\Application',
-  'HKCU\\Software\\Classes\\Maara\\DefaulIcon',
-  'HKCU\\Software\\Classes\\Maara\\shell\\open\\command',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\FileAssociations',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\StartMenu',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\URLAssociations',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\DefaultIcon',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\InstallInfo',
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\shell\\open\\command'
+  'HKCU\\Software\\Classes\\HideMyBrowser',
+  'HKCU\\Software\\Classes\\HideMyBrowser\\Application',
+  'HKCU\\Software\\Classes\\HideMyBrowser\\DefaulIcon',
+  'HKCU\\Software\\Classes\\HideMyBrowser\\shell\\open\\command',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\FileAssociations',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\StartMenu',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\URLAssociations',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\DefaultIcon',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\InstallInfo',
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\shell\\open\\command'
 ]
 
 var registryConfig = {
   'HKCU\\Software\\RegisteredApplications': {
-    Maara: {
-      value: 'Software\\Clients\\StartMenuInternet\\Maara\\Capabilities',
+    HideMyBrowser: {
+      value: 'Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Maara': {
+  'HKCU\\Software\\Classes\\HideMyBrowser': {
     default: {
-      value: 'Maara Browser Document',
+      value: 'HideMyBrowser Document',
       type: 'REG_DEFAULT'
     }
   },
-  'HKCU\\Software\\Classes\\Maara\\Application': {
+  'HKCU\\Software\\Classes\\HideMyBrowser\\Application': {
     ApplicationIcon: {
       value: installPath + ',0',
       type: 'REG_SZ'
     },
     ApplicationName: {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     },
     AppUserModelId: {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Maara\\DefaulIcon': {
+  'HKCU\\Software\\Classes\\HideMyBrowser\\DefaulIcon': {
     ApplicationIcon: {
       value: installPath + ',0',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Classes\\Maara\\shell\\open\\command': {
+  'HKCU\\Software\\Classes\\HideMyBrowser\\shell\\open\\command': {
     default: {
       value: '"' + installPath + '" "%1"',
       type: 'REG_DEFAULT'
     }
   },
   'HKCU\\Software\\Classes\\.htm\\OpenWithProgIds': {
-    Maara: {
+    HideMyBrowser: {
       value: 'Empty',
       type: 'REG_SZ'
     }
   },
   'HKCU\\Software\\Classes\\.html\\OpenWithProgIds': {
-    Maara: {
+    HideMyBrowser: {
       value: 'Empty',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\FileAssociations': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\FileAssociations': {
     '.htm': {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     },
     '.html': {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\StartMenu': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\StartMenu': {
     StartMenuInternet: {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\Capabilities\\URLAssociations': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\Capabilities\\URLAssociations': {
     http: {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     },
     https: {
-      value: 'Maara',
+      value: 'HideMyBrowser',
       type: 'REG_SZ'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\DefaultIcon': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\DefaultIcon': {
     default: {
       value: installPath + ',0',
       type: 'REG_DEFAULT'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\InstallInfo': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\InstallInfo': {
     IconsVisible: {
       value: 1,
       type: 'REG_DWORD'
     }
   },
-  'HKCU\\Software\\Clients\\StartMenuInternet\\Maara\\shell\\open\\command': {
+  'HKCU\\Software\\Clients\\StartMenuInternet\\HideMyBrowser\\shell\\open\\command': {
     default: {
       value: installPath,
       type: 'REG_DEFAULT'

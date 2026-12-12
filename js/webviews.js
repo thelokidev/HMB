@@ -5,12 +5,11 @@ var settings = require('util/settings/settings.js')
 
 var placeholderImg = document.getElementById('webview-placeholder')
 
-var hasSeparateTitlebar = settings.get('useSeparateTitlebar')
-var windowIsMaximized = false // affects navbar height on Windows
-var windowIsFullscreen = false
+var webviewFrame = document.getElementById('webviews')
 
 function captureCurrentTab (options) {
-  if (tabs.get(tabs.getSelected()).private) {
+  const tab = tasks.getTaskContainingTab(webviews.selectedId)?.tabs.get(webviews.selectedId)
+  if (!tab || tab.private) {
     // don't capture placeholders for private tabs
     return
   }
@@ -158,22 +157,14 @@ const webviews = {
         height: window.innerHeight
       }
     } else {
-      if (!hasSeparateTitlebar && (window.platformType === 'linux' || window.platformType === 'windows') && !windowIsMaximized && !windowIsFullscreen) {
-        var navbarHeight = 48
-      } else {
-        var navbarHeight = 36
-      }
-
+      const frame = webviewFrame.getBoundingClientRect()
       const viewMargins = webviews.viewMargins
-
-      let position = {
-        x: 0 + Math.round(viewMargins[3]),
-        y: 0 + Math.round(viewMargins[0]) + navbarHeight,
-        width: window.innerWidth - Math.round(viewMargins[1] + viewMargins[3]),
-        height: window.innerHeight - Math.round(viewMargins[0] + viewMargins[2]) - navbarHeight
+      return {
+        x: Math.round(frame.x + viewMargins[3]),
+        y: Math.round(frame.y + viewMargins[0]),
+        width: Math.max(0, Math.round(frame.width - viewMargins[1] - viewMargins[3])),
+        height: Math.max(0, Math.round(frame.height - viewMargins[0] - viewMargins[2]))
       }
-
-      return position
     }
   },
   add: function (tabId, existingViewId) {
@@ -266,8 +257,8 @@ const webviews = {
     if (webviews.placeholderRequests.length >= 1) {
       // create a new placeholder
 
-      var associatedTab = tasks.getTaskContainingTab(webviews.selectedId).tabs.get(webviews.selectedId)
-      var img = associatedTab.previewImage
+      var associatedTab = tasks.getTaskContainingTab(webviews.selectedId)?.tabs.get(webviews.selectedId)
+      var img = associatedTab?.previewImage
       if (img) {
         placeholderImg.src = img
         placeholderImg.hidden = false
@@ -394,25 +385,9 @@ webviews.bindEvent('leave-html-full-screen', function (tabId) {
   webviews.resize()
 })
 
-ipc.on('maximize', function () {
-  windowIsMaximized = true
+new ResizeObserver(function () {
   webviews.resize()
-})
-
-ipc.on('unmaximize', function () {
-  windowIsMaximized = false
-  webviews.resize()
-})
-
-ipc.on('enter-full-screen', function () {
-  windowIsFullscreen = true
-  webviews.resize()
-})
-
-ipc.on('leave-full-screen', function () {
-  windowIsFullscreen = false
-  webviews.resize()
-})
+}).observe(webviewFrame)
 
 webviews.bindEvent('did-start-navigation', onNavigate)
 webviews.bindEvent('will-redirect', onNavigate)
@@ -515,7 +490,9 @@ setInterval(function () {
 }, 15000)
 
 ipc.on('captureData', function (e, data) {
-  tabs.update(data.id, { previewImage: data.url })
+  const task = tasks.getTaskContainingTab(data.id)
+  if (!task) return
+  task.tabs.update(data.id, { previewImage: data.url })
   if (data.id === webviews.selectedId && webviews.placeholderRequests.length > 0) {
     placeholderImg.src = data.url
     placeholderImg.hidden = false

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Share video and audio</title>
+  <link rel="stylesheet" href="picker.css">
+  <script src="picker.js" defer></script>
+</head>
+<body>
+  <form id="picker">
+    <header>
+      <h1>Choose what to share</h1>
+      <p>The site <strong id="origin"></strong> requested access.</p>
+    </header>
+    <fieldset id="sources">
+      <legend>Share source</legend>
+    </fieldset>
+    <label id="audio-option" hidden><input id="audio" type="checkbox"> <span id="audio-label"></span></label>
+    <p class="hint">Microphone access is controlled separately by the site’s microphone permission.</p>
+    <footer>
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" id="share" disabled>Share</button>
+    </footer>
+  </form>
+</body>
+</html>

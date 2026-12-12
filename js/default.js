@@ -176,14 +176,25 @@ require('searchbar/bangsPlugin.js').initialize()
 require('searchbar/customBangs.js').initialize()
 require('searchbar/searchSuggestionsPlugin.js').initialize()
 require('searchbar/placeSuggestionsPlugin.js').initialize()
-require('searchbar/updateNotifications.js').initialize()
 require('searchbar/restoreTaskPlugin.js').initialize()
 require('searchbar/bookmarkManager.js').initialize()
 require('searchbar/historyViewer.js').initialize()
-require('searchbar/developmentModeNotification.js').initialize()
 require('searchbar/shortcutButtons.js').initialize()
 require('searchbar/calculatorPlugin.js').initialize()
 require('privacyUI.js').initializePrivacyUI()
+
+const stopDisplaySharing = document.getElementById('stop-display-sharing')
+stopDisplaySharing.title = 'Stop sharing by reloading the pages that were granted access'
+stopDisplaySharing.addEventListener('click', function () {
+  ipc.invoke('display-media-stop').catch(error => console.warn(error.message))
+})
+function updateDisplaySharing (activeCount) {
+  stopDisplaySharing.hidden = activeCount === 0
+}
+ipc.on('display-media-status', function (_event, activeCount) {
+  updateDisplaySharing(activeCount)
+})
+ipc.invoke('display-media-status').then(updateDisplaySharing).catch(error => console.warn(error.message))
 
 // once everything's loaded, start the session
 require('sessionRestore.js').restore()

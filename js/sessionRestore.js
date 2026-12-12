@@ -1,18 +1,17 @@
 var browserUI = require('browserUI.js')
 var webviews = require('webviews.js')
-var tabEditor = require('navbar/tabEditor.js')
-var tabState = require('tabState.js')
 var settings = require('util/settings/settings.js')
 var taskOverlay = require('taskOverlay/taskOverlay.js')
+const windowSync = require('tabState/windowSync.js')
 const writeFileAtomic = require('write-file-atomic')
 const statistics = require('js/statistics.js')
 
 const sessionRestore = {
   savePath: window.globalArgs['user-data-path'] + (platformType === 'windows' ? '\\sessionRestore.json' : '/sessionRestore.json'),
   previousState: null,
-  save: function (forceSave, sync) {
+  save: function (forceSave, sync, closing) {
     //only one window (the focused one) should be responsible for saving session restore data
-    if (!document.body.classList.contains('focused')) {
+    if (!closing && !document.body.classList.contains('focused')) {
       return
     }
 
@@ -128,18 +127,14 @@ const sessionRestore = {
 
       if (tasks.getSelected().tabs.isEmpty() || startupConfigOption === 1) {
         browserUI.switchToTask(mostRecentTasks[0].id)
-        if (tasks.getSelected().tabs.isEmpty()) {
-          tabEditor.show(tasks.getSelected().tabs.getSelected())
-        }
       } else {
         window.createdNewTaskOnStartup = true
         // try to reuse a previous empty task
         var lastTask = tasks.byIndex(tasks.getLength() - 1)
         if (lastTask && lastTask.tabs.isEmpty() && !lastTask.name) {
           browserUI.switchToTask(lastTask.id)
-          tabEditor.show(lastTask.tabs.getSelected())
         } else {
-          browserUI.addTask()
+          browserUI.addTask({ enterEditMode: false })
         }
       }
 
@@ -177,7 +172,7 @@ const sessionRestore = {
       writeFileAtomic.sync(backupSavePath, savedStringData, {})
 
       // destroy any tabs that were created during the restore attempt
-      tabState.initialize()
+      tasks.slice().forEach(task => browserUI.destroyTask(task.id))
 
       // create a new tab with an explanation of what happened
       var newTask = tasks.add()
@@ -191,38 +186,27 @@ const sessionRestore = {
       statistics.incrementValue('sessionRestorationErrors')
     }
   },
-  syncWithWindow: function () {
-    const data = ipc.sendSync('request-tab-state')
-    console.log('got from window', data)
+  syncWithWindow: async function () {
+    const data = await ipc.invoke('request-tab-state')
+    for (const task of data?.tasks || []) tasks.add(task, undefined, false)
 
-    data.tasks.forEach(function (task) {
-      // restore the task item
-      tasks.add(task, undefined, false)
-    })
-
-    if (Object.hasOwn(window.globalArgs, 'initial-task')) {
-      browserUI.switchToTask(window.globalArgs['initial-task'])
-      return
-    }
-
-    // reuse an existing task or create a new task in this window
-    // same as windowSync.js
-    var newTaskCandidates = tasks.filter(task => task.tabs.isEmpty() && !task.selectedInWindow && !task.name)
-      .sort((a, b) => {
-        return tasks.getLastActivity(b.id) - tasks.getLastActivity(a.id)
-      })
-    if (newTaskCandidates.length > 0) {
-      browserUI.switchToTask(newTaskCandidates[0].id)
-      tabEditor.show(tasks.getSelected().tabs.getSelected())
+    const initialTask = tasks.get(window.globalArgs['initial-task'])
+    if (initialTask) {
+      browserUI.switchToTask(initialTask.id)
     } else {
-      browserUI.addTask()
+      windowSync.selectEmptyTask()
     }
   },
-  restore: function () {
-    if (Object.hasOwn(window.globalArgs, 'initial-window')) {
-      sessionRestore.restoreFromFile()
-    } else {
-      sessionRestore.syncWithWindow()
+  restore: async function () {
+    try {
+      if (Object.hasOwn(window.globalArgs, 'initial-window')) {
+        sessionRestore.restoreFromFile()
+      } else {
+        await sessionRestore.syncWithWindow()
+      }
+    } finally {
+      windowSync.finishRestore()
+      window.browserSessionReady = true
     }
     if (settings.get('newWindowOption') === 2 && !Object.hasOwn(window.globalArgs, 'launch-window') && !Object.hasOwn(window.globalArgs, 'initial-task')) {
       taskOverlay.show()
@@ -231,18 +215,9 @@ const sessionRestore = {
   initialize: function () {
     setInterval(sessionRestore.save, 30000)
 
-    window.onbeforeunload = function (e) {
-      sessionRestore.save(true, true)
-      //workaround for notifying the other windows that the task open in this window isn't open anymore.
-      //This should ideally be done in windowSync, but it needs to run synchronously, which windowSync doesn't
-      ipc.send('tab-state-change', [
-        ['task-updated', tasks.getSelected().id, 'selectedInWindow', null]
-      ])
+    window.saveBrowserSessionForClose = function () {
+      if (tasks.getSelected()) sessionRestore.save(true, true, true)
     }
-
-    ipc.on('read-tab-state', function (e) {
-      ipc.send('return-tab-state', tasks.getCopyableState())
-    })
   }
 }
 

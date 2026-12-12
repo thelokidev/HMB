@@ -95,11 +95,64 @@ ipc.handle('unmaximize', function (e) {
 })
 
 ipc.handle('close', function (e) {
-  windows.windowFromContents(e.sender).win.close()
+  windows.windowFromContents(e.sender)?.win.close()
 })
 
 ipc.handle('setFullScreen', function (e, fullScreen) {
-  windows.windowFromContents(e.sender).win.setFullScreen(e, fullScreen)
+  if (typeof fullScreen === 'boolean') windows.windowFromContents(e.sender)?.win.setFullScreen(fullScreen)
+})
+
+ipc.handle('begin-window-drag', async function (e, position) {
+  const record = windows.windowFromContents(e.sender)
+  if (!record || e.senderFrame !== e.sender.mainFrame || !position ||
+      !Number.isFinite(position.x) || !Number.isFinite(position.y)) return false
+  const win = record.win
+  if (!win.isMaximized() && !win.isFullScreen()) return false
+  const normal = win.getNormalBounds()
+  const current = win.getBounds()
+  const anchorX = Math.round(normal.width * clamp(position.x / current.width, 0, 1))
+  const anchorY = clamp(Math.round(position.y), 0, 32)
+  const drag = { anchorX, anchorY, ready: false }
+  record.state.drag = drag
+  if (win.isFullScreen()) {
+    win.setFullScreen(false)
+    // A native fullscreen transition can be asynchronous, especially on macOS.
+    if (win.isFullScreen()) {
+      await new Promise(resolve => {
+        const timeout = setTimeout(finish, 1600)
+        function finish () {
+          clearTimeout(timeout)
+          win.removeListener('leave-full-screen', finish)
+          win.removeListener('closed', finish)
+          resolve()
+        }
+        win.once('leave-full-screen', finish)
+        win.once('closed', finish)
+      })
+    }
+  }
+  if (win.isDestroyed() || win.isFullScreen() || record.state.drag !== drag) return false
+  if (win.isMaximized()) win.unmaximize()
+  drag.ready = true
+  moveBrowserWindowFromCursor(record)
+  return true
+})
+
+function moveBrowserWindowFromCursor (record) {
+  const drag = record.state.drag
+  if (!drag?.ready || record.win.isDestroyed()) return
+  const { x, y } = electron.screen.getCursorScreenPoint()
+  record.win.setPosition(x - drag.anchorX, y - drag.anchorY)
+}
+
+ipc.on('move-window-drag', function (e) {
+  const record = windows.windowFromContents(e.sender)
+  if (record && e.senderFrame === e.sender.mainFrame) moveBrowserWindowFromCursor(record)
+})
+
+ipc.on('end-window-drag', function (e) {
+  const record = windows.windowFromContents(e.sender)
+  if (record && e.senderFrame === e.sender.mainFrame) record.state.drag = null
 })
 
 //workaround for https://github.com/electron/electron/issues/38540

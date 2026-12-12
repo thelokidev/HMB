@@ -13,7 +13,7 @@ var searchbar = require('searchbar/searchbar.js')
 
 /* creates a new task */
 
-function addTask () {
+function addTask (options) {
   // insert after current task
   let index
   if (tasks.getSelected()) {
@@ -22,7 +22,7 @@ function addTask () {
   tasks.setSelected(tasks.add({}, index))
 
   tabBar.updateAll()
-  addTab()
+  addTab(undefined, options)
 }
 
 /* creates a new tab */
@@ -30,6 +30,7 @@ function addTask () {
 /*
 options
   options.enterEditMode - whether to enter editing mode when the tab is created. Defaults to true.
+  options.focusNewTabSearch - whether to focus the New Tab page's search field.
   options.openInBackground - whether to open the tab without switching to it. Defaults to false.
 */
 function addTab (tabId = tabs.add(), options = {}) {
@@ -39,8 +40,10 @@ function addTab (tabId = tabs.add(), options = {}) {
   * The current tab is empty, and the new tab has a URL
   */
 
-  if (!options.openInBackground && !tabs.get(tabs.getSelected()).url && ((!tabs.get(tabs.getSelected()).private && tabs.get(tabId).private) || tabs.get(tabId).url)) {
-    destroyTab(tabs.getSelected())
+  const currentTabId = tabs.getSelected()
+  const currentTab = currentTabId && tabs.get(currentTabId)
+  if (!options.openInBackground && currentTab && currentTabId !== tabId && !currentTab.url && ((!currentTab.private && tabs.get(tabId).private) || tabs.get(tabId).url)) {
+    destroyTab(currentTabId)
   }
 
   tabBar.addTab(tabId)
@@ -48,10 +51,14 @@ function addTab (tabId = tabs.add(), options = {}) {
 
   if (!options.openInBackground) {
     switchToTab(tabId, {
-      focusWebview: options.enterEditMode === false
+      focusWebview: options.enterEditMode === false && !options.focusNewTabSearch
     })
     if (options.enterEditMode !== false) {
       tabEditor.show(tabId)
+    } else if (options.focusNewTabSearch) {
+      requestAnimationFrame(function () {
+        if (tabs.getSelected() === tabId) document.getElementById('ntp-search-input').focus()
+      })
     }
   } else {
     tabBar.getTab(tabId).scrollIntoView()
@@ -103,9 +110,11 @@ function closeTask (taskId) {
     } else {
       // switch to the most-recent task
 
-      var recentTaskList = tasks.map(function (task) {
+      var recentTaskList = tasks.filter(task => !task.selectedInWindow).map(function (task) {
         return { id: task.id, lastActivity: tasks.getLastActivity(task.id) }
       })
+
+      if (recentTaskList.length === 0) return addTask()
 
       const mostRecent = recentTaskList.reduce(
         (latest, current) => current.lastActivity > latest.lastActivity ? current : latest
@@ -148,7 +157,7 @@ function setWindowTitle (taskData) {
   if (taskData.name) {
     document.title = (taskData.name.length > 100 ? taskData.name.substring(0, 100) + '...' : taskData.name)
   } else {
-    document.title = 'Min'
+    document.title = 'HideMyBrowser'
   }
 }
 
@@ -172,14 +181,14 @@ function switchToTask (id) {
 
     switchToTab(selectedTab)
   } else {
-    addTab()
+    addTab(undefined, { enterEditMode: false })
   }
 
   setWindowTitle(taskData)
 }
 
 tasks.on('task-updated', function (id, key) {
-  if (key === 'name' && id === tasks.getSelected().id) {
+  if (key === 'name' && id === tasks.getSelected()?.id) {
     setWindowTitle(tasks.get(id))
   }
 })
